@@ -1,1104 +1,642 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TradingClocks — Notion Session Dashboard</title>
-    <style>
-        /* =========================================================================
-           1. Notion Dark Mode Color Tokens & Reset (Self-Contained Pure CSS)
-           ========================================================================= */
-        :root {
-            --notion-bg: #191919;
-            --notion-surface: #202020;
-            --notion-surface-hover: #252525;
-            --notion-elevated: #262626;
-            --notion-border: #2f2f2f;
-            --notion-border-subtle: #282828;
-            --text-primary: #ebebeb;
-            --text-secondary: #9b9a97;
-            --text-muted: #6e6e6e;
-            --green-open: #22c55e;
-            --green-glow: rgba(34, 197, 94, 0.25);
-            --red-closed: #ef4444;
-            --red-glow: rgba(239, 68, 68, 0.16);
-            --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
-            --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
-        }
-
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-        }
-
-        html, body {
-            background-color: var(--notion-bg);
-            color: var(--text-primary);
-            font-family: var(--font-sans);
-            -webkit-font-smoothing: antialiased;
-            -moz-osx-font-smoothing: grayscale;
-            overflow-x: hidden;
-        }
-
-        body {
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            padding: 16px;
-        }
-
-        .tabular {
-            font-variant-numeric: tabular-nums;
-        }
-
-        .container {
-            width: 100%;
-            max-width: 1380px;
-            margin: 0 auto;
-        }
-
-        /* =========================================================================
-           2. Top Navigation Bar (TradingClocks Style blended with Notion)
-           ========================================================================= */
-        .topbar {
-            background-color: var(--notion-surface);
-            border: 1px solid var(--notion-border);
-            border-radius: 12px;
-            padding: 12px 18px;
-            margin-bottom: 16px;
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-        }
-
-        .topbar-left {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 14px;
-        }
-
-        .brand {
-            display: flex;
-            align-items: center;
-            gap: 9px;
-            user-select: none;
-        }
-
-        .brand-icon {
-            width: 30px;
-            height: 30px;
-            border-radius: 50%;
-            border: 1px solid rgba(255, 255, 255, 0.18);
-            background: rgba(255, 255, 255, 0.03);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: var(--text-primary);
-        }
-
-        .brand-title {
-            font-size: 18px;
-            font-weight: 700;
-            letter-spacing: -0.02em;
-            color: #ffffff;
-        }
-
-        .divider-v {
-            width: 1px;
-            height: 20px;
-            background-color: var(--notion-border);
-        }
-
-        .nav-actions {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .btn-pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 6px 11px;
-            border-radius: 8px;
-            font-size: 12px;
-            font-weight: 500;
-            font-family: inherit;
-            color: var(--text-primary);
-            background-color: var(--notion-elevated);
-            border: 1px solid var(--notion-border);
-            cursor: pointer;
-            transition: background-color 0.15s ease, border-color 0.15s ease;
-        }
-
-        .btn-pill:hover {
-            background-color: #2e2e2e;
-            border-color: #3d3d3d;
-        }
-
-        .btn-pill.active {
-            border-color: rgba(34, 197, 94, 0.45);
-            background-color: rgba(34, 197, 94, 0.1);
-            color: #4ade80;
-        }
-
-        .btn-copy {
-            background-color: rgba(34, 197, 94, 0.1);
-            border-color: rgba(34, 197, 94, 0.28);
-            color: #4ade80;
-        }
-
-        .btn-copy:hover {
-            background-color: rgba(34, 197, 94, 0.18);
-            border-color: rgba(34, 197, 94, 0.45);
-        }
-
-        .topbar-right {
-            display: flex;
-            align-items: baseline;
-            gap: 12px;
-        }
-
-        .live-date {
-            font-size: 12px;
-            font-weight: 500;
-            color: var(--text-secondary);
-        }
-
-        .live-clock-wrap {
-            display: flex;
-            align-items: baseline;
-            gap: 6px;
-        }
-
-        .live-clock {
-            font-family: var(--font-mono);
-            font-size: 18px;
-            font-weight: 700;
-            color: #ffffff;
-            letter-spacing: -0.02em;
-        }
-
-        .live-tz {
-            font-family: var(--font-mono);
-            font-size: 11px;
-            color: var(--text-secondary);
-            text-transform: uppercase;
-        }
-
-        /* =========================================================================
-           3. Collapsible Override Time Bar
-           ========================================================================= */
-        .sim-bar {
-            background-color: var(--notion-surface);
-            border: 1px solid rgba(34, 197, 94, 0.32);
-            border-radius: 12px;
-            padding: 10px 16px;
-            margin-bottom: 16px;
-            display: none;
-            flex-wrap: wrap;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-        }
-
-        .sim-bar.open {
-            display: flex;
-        }
-
-        .sim-left {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 12px;
-            font-weight: 500;
-        }
-
-        .sim-badge {
-            font-family: var(--font-mono);
-            font-size: 10px;
-            padding: 2px 7px;
-            border-radius: 5px;
-            background: rgba(245, 158, 11, 0.15);
-            color: #fbbf24;
-            border: 1px solid rgba(245, 158, 11, 0.3);
-        }
-
-        .sim-controls {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            flex: 1;
-            max-width: 420px;
-            justify-content: flex-end;
-        }
-
-        input[type="range"] {
-            -webkit-appearance: none;
-            appearance: none;
-            width: 100%;
-            max-width: 220px;
-            height: 5px;
-            background: #2f2f2f;
-            border-radius: 999px;
-            outline: none;
-        }
-
-        input[type="range"]::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            appearance: none;
-            width: 14px;
-            height: 14px;
-            border-radius: 50%;
-            background: var(--green-open);
-            cursor: pointer;
-            box-shadow: 0 0 8px rgba(34, 197, 94, 0.6);
-        }
-
-        input[type="range"]::-moz-range-thumb {
-            width: 14px;
-            height: 14px;
-            border: none;
-            border-radius: 50%;
-            background: var(--green-open);
-            cursor: pointer;
-        }
-
-        .sim-time-box {
-            font-family: var(--font-mono);
-            font-size: 12px;
-            font-weight: 600;
-            background: var(--notion-bg);
-            border: 1px solid var(--notion-border);
-            padding: 4px 10px;
-            border-radius: 6px;
-            min-width: 82px;
-            text-align: center;
-        }
-
-        .btn-reset {
-            background: none;
-            border: none;
-            color: #4ade80;
-            font-size: 12px;
-            font-weight: 600;
-            cursor: pointer;
-            white-space: nowrap;
-        }
-
-        /* =========================================================================
-           4. 4-Column Session Grid & TradingClocks Cards
-           ========================================================================= */
-        .cards-grid {
-            display: grid;
-            grid-template-columns: repeat(4, minmax(0, 1fr));
-            gap: 14px;
-        }
-
-        @media (max-width: 1120px) {
-            .cards-grid {
-                grid-template-columns: repeat(2, minmax(0, 1fr));
-            }
-        }
-
-        @media (max-width: 600px) {
-            .cards-grid {
-                grid-template-columns: 1fr;
-            }
-            .divider-v {
-                display: none;
-            }
-        }
-
-        .session-card {
-            background-color: var(--notion-surface);
-            border: 1px solid var(--notion-border);
-            border-radius: 12px;
-            padding: 18px;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            transition: background-color 0.18s ease, transform 0.18s ease;
-            position: relative;
-            overflow: hidden;
-        }
-
-        .session-card:hover {
-            background-color: var(--notion-surface-hover);
-        }
-
-        .session-card.is-open {
-            border-top: 3px solid var(--green-open);
-            box-shadow: 0 -10px 26px -14px var(--green-glow);
-        }
-
-        .session-card.is-closed {
-            border-top: 3px solid var(--red-closed);
-            box-shadow: 0 -10px 26px -16px var(--red-glow);
-        }
-
-        /* Card Header */
-        .card-header {
-            display: flex;
-            align-items: flex-start;
-            justify-content: space-between;
-            gap: 8px;
-            margin-bottom: 14px;
-        }
-
-        .session-name {
-            font-size: 15px;
-            font-weight: 600;
-            color: #ffffff;
-            line-height: 1.3;
-        }
-
-        .ticker-row {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            margin-top: 5px;
-        }
-
-        .flag-emoji {
-            font-size: 14px;
-            line-height: 1;
-        }
-
-        .ticker-badge {
-            font-family: var(--font-mono);
-            font-size: 10px;
-            font-weight: 600;
-            letter-spacing: 0.05em;
-            color: var(--text-secondary);
-            background-color: var(--notion-elevated);
-            border: 1px solid var(--notion-border);
-            padding: 2px 6px;
-            border-radius: 4px;
-        }
-
-        /* Arabic Session Pills (Only the 3 requested tags) */
-        .ar-pill {
-            font-size: 11px;
-            font-weight: 600;
-            padding: 3px 10px;
-            border-radius: 999px;
-            border: 1px solid transparent;
-            cursor: pointer;
-            white-space: nowrap;
-            transition: opacity 0.15s ease, transform 0.1s ease;
-            font-family: inherit;
-        }
-
-        .ar-pill:active {
-            transform: scale(0.96);
-        }
-
-        .pill-blue {
-            background-color: rgba(56, 189, 248, 0.14);
-            color: #7dd3fc;
-            border-color: rgba(56, 189, 248, 0.3);
-        }
-
-        .pill-amber {
-            background-color: rgba(245, 158, 11, 0.15);
-            color: #fcd34d;
-            border-color: rgba(245, 158, 11, 0.32);
-        }
-
-        .pill-brown {
-            background-color: rgba(217, 119, 6, 0.16);
-            color: #fdba74;
-            border-color: rgba(217, 119, 6, 0.32);
-        }
-
-        .pill-empty {
-            background-color: transparent;
-            color: var(--text-muted);
-            border-color: var(--notion-border);
-            font-family: var(--font-mono);
-            font-size: 10px;
-            padding: 3px 8px;
-        }
-
-        .pill-empty:hover {
-            color: var(--text-secondary);
-            border-color: #444;
-        }
-
-        /* Status Bar */
-        .status-row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding-bottom: 12px;
-            margin-bottom: 14px;
-            border-bottom: 1px solid var(--notion-border-subtle);
-            font-size: 12px;
-        }
-
-        .status-indicator {
-            display: flex;
-            align-items: center;
-            gap: 7px;
-            font-weight: 700;
-            letter-spacing: 0.06em;
-            text-transform: uppercase;
-        }
-
-        .status-indicator.open {
-            color: #4ade80;
-        }
-
-        .status-indicator.closed {
-            color: #f87171;
-        }
-
-        .dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            display: inline-block;
-        }
-
-        .dot.open {
-            background-color: var(--green-open);
-            box-shadow: 0 0 8px var(--green-open);
-            animation: pulseDot 2s infinite ease-in-out;
-        }
-
-        .dot.closed {
-            background-color: var(--red-closed);
-        }
-
-        @keyframes pulseDot {
-            0%, 100% { opacity: 1; transform: scale(1); }
-            50% { opacity: 0.45; transform: scale(0.9); }
-        }
-
-        .market-local-time {
-            font-family: var(--font-mono);
-            font-size: 12px;
-            color: var(--text-primary);
-        }
-
-        .tz-mini {
-            font-size: 10px;
-            color: var(--text-muted);
-        }
-
-        /* Hero Countdown */
-        .countdown-section {
-            margin: 6px 0 16px;
-        }
-
-        .countdown-label {
-            font-size: 10px;
-            font-weight: 600;
-            letter-spacing: 0.14em;
-            text-transform: uppercase;
-            color: var(--text-secondary);
-            margin-bottom: 6px;
-        }
-
-        .countdown-value {
-            font-family: var(--font-mono);
-            font-size: 32px;
-            font-weight: 700;
-            letter-spacing: -0.02em;
-            line-height: 1;
-        }
-
-        .countdown-value.open {
-            color: #4ade80;
-        }
-
-        .countdown-value.closed {
-            color: #f3f4f6;
-        }
-
-        /* Progress Bar */
-        .progress-track {
-            width: 100%;
-            height: 5px;
-            background-color: #2b2b2b;
-            border-radius: 999px;
-            overflow: hidden;
-            margin-bottom: 18px;
-        }
-
-        .progress-fill {
-            height: 100%;
-            border-radius: 999px;
-            background-color: var(--green-open);
-            box-shadow: 0 0 10px rgba(34, 197, 94, 0.55);
-            transition: width 0.6s ease;
-        }
-
-        /* Footer Opens / Closes Grid */
-        .card-footer {
-            padding-top: 12px;
-            border-top: 1px solid var(--notion-border-subtle);
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 8px;
-            text-align: center;
-        }
-
-        .footer-col:last-child {
-            border-left: 1px solid var(--notion-border-subtle);
-        }
-
-        .footer-heading {
-            font-size: 10px;
-            font-weight: 600;
-            letter-spacing: 0.08em;
-            text-transform: uppercase;
-            color: var(--text-muted);
-            margin-bottom: 4px;
-        }
-
-        .footer-time-primary {
-            font-family: var(--font-mono);
-            font-size: 12px;
-            color: var(--text-primary);
-            line-height: 1.4;
-        }
-
-        .footer-time-local {
-            font-family: var(--font-mono);
-            font-size: 11px;
-            color: var(--text-secondary);
-            line-height: 1.4;
-        }
-
-        /* Toast Notification */
-        .toast {
-            position: fixed;
-            bottom: 18px;
-            right: 18px;
-            background-color: var(--notion-elevated);
-            border: 1px solid rgba(34, 197, 94, 0.38);
-            color: var(--text-primary);
-            font-size: 12px;
-            font-weight: 500;
-            padding: 9px 14px;
-            border-radius: 8px;
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            opacity: 0;
-            transform: translateY(14px);
-            pointer-events: none;
-            transition: opacity 0.25s ease, transform 0.25s ease;
-            z-index: 99;
-        }
-
-        .toast.show {
-            opacity: 1;
-            transform: translateY(0);
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TradingClocks — Sessions</title>
+  <style>
+    :root {
+      --bg-main: #191919;
+      --bg-card: #202020;
+      --bg-card-hover: #252525;
+      --bg-subtle: #262626;
+      --border-color: #2f2f2f;
+      --text-primary: #ebebeb;
+      --text-secondary: #9b9b9b;
+      --text-muted: #6e6e6e;
+      --green: #2ea043;
+      --green-bright: #3fb950;
+      --green-glow: rgba(63, 185, 80, 0.35);
+      --red: #da3633;
+      --red-bright: #f85149;
+      --blue-badge: rgba(56, 139, 253, 0.16);
+      --blue-text: #58a6ff;
+      --amber-badge: rgba(210, 153, 34, 0.16);
+      --amber-text: #e3b341;
+      --orange-badge: rgba(219, 109, 40, 0.18);
+      --orange-text: #f0883e;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-main);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      min-height: 100vh;
+      padding: 20px 24px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+
+    /* Top Header Bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding-bottom: 18px;
+      margin-bottom: 20px;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 1.5px solid var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-primary);
+      font-size: 13px;
+    }
+
+    .brand-title {
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .clock-bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .date-text {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    .live-time {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: 0.01em;
+    }
+
+    .tz-pill {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+
+    /* Cards Grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+
+    @media (max-width: 1100px) {
+      .grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (max-width: 600px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Session Card */
+    .card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 18px 18px 16px;
+      position: relative;
+      overflow: hidden;
+      transition: background-color 0.2s ease, transform 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .card:hover {
+      background-color: var(--bg-card-hover);
+    }
+
+    .card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background-color: var(--red);
+      transition: background-color 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .card.is-open::before {
+      background-color: var(--green-bright);
+      box-shadow: 0 0 14px var(--green-glow);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .market-name {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-primary);
+      line-height: 1.3;
+    }
+
+    .market-sub {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 4px;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    .flag {
+      font-size: 14px;
+      line-height: 1;
+    }
+
+    /* Arabic Strategy Badge */
+    .tag-btn {
+      border: none;
+      border-radius: 6px;
+      padding: 4px 9px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      font-family: inherit;
+      transition: opacity 0.15s ease;
+    }
+
+    .tag-btn:hover {
+      opacity: 0.85;
+    }
+
+    .tag-liquidation {
+      background-color: var(--blue-badge);
+      color: var(--blue-text);
+    }
+
+    .tag-peak {
+      background-color: var(--orange-badge);
+      color: var(--orange-text);
+    }
+
+    .tag-range {
+      background-color: var(--amber-badge);
+      color: var(--amber-text);
+    }
+
+    /* Status Row */
+    .status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--red-bright);
+    }
+
+    .card.is-open .status-badge {
+      color: var(--green-bright);
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background-color: var(--red-bright);
+    }
+
+    .card.is-open .status-dot {
+      background-color: var(--green-bright);
+      box-shadow: 0 0 8px var(--green-bright);
+    }
+
+    .local-now {
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Countdown Section */
+    .countdown-box {
+      margin-bottom: 14px;
+    }
+
+    .countdown-label {
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .countdown-timer {
+      font-size: 27px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
+      color: var(--text-primary);
+    }
+
+    .card.is-open .countdown-timer {
+      color: var(--green-bright);
+    }
+
+    /* Progress Bar */
+    .progress-track {
+      width: 100%;
+      height: 4px;
+      background-color: #2b2b2b;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background-color: var(--text-muted);
+      border-radius: 999px;
+      transition: width 0.5s linear;
+    }
+
+    .card.is-open .progress-fill {
+      background-color: var(--green-bright);
+    }
+
+    /* Footer Hours (Local 12h Time) */
+    .hours-footer {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-color);
+    }
+
+    .hour-col-label {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+    }
+
+    .hour-col-val {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hour-col-sub {
+      font-size: 10.5px;
+      color: var(--text-secondary);
+      margin-top: 1px;
+    }
+  </style>
 </head>
 <body>
+  <div class="container">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">🕒</div>
+        <span class="brand-title">TradingClocks</span>
+      </div>
+      <div class="clock-bar">
+        <span class="date-text" id="headerDate">—</span>
+        <span class="live-time" id="headerTime">—</span>
+        <span class="tz-pill" id="headerTz">LOCAL</span>
+      </div>
+    </header>
 
-    <div class="container">
-        <!-- Top Bar -->
-        <header class="topbar">
-            <div class="topbar-left">
-                <div class="brand">
-                    <div class="brand-icon">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <circle cx="12" cy="12" r="9"/>
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2"/>
-                        </svg>
-                    </div>
-                    <span class="brand-title">TradingClocks</span>
+    <main class="grid" id="cardsGrid"></main>
+  </div>
+
+  <script>
+    const TAG_OPTIONS = [
+      { label: "تصفية مراكز", cls: "tag-liquidation" },
+      { label: "ذروة سيولة", cls: "tag-peak" },
+      { label: "تجميع عرضي", cls: "tag-range" }
+    ];
+
+    // Sessions defined in their official exchange timezones (automatically converted to user's local 12h time)
+    const SESSIONS = [
+      {
+        id: "nyse",
+        name: "New York Session",
+        code: "NYSE / NASDAQ",
+        flag: "🇺🇸",
+        tz: "America/New_York",
+        openH: 9, openM: 30,
+        closeH: 16, closeM: 0,
+        tagIndex: 0
+      },
+      {
+        id: "overlap",
+        name: "London – NY Overlap",
+        code: "LDN–NY",
+        flag: "🔥",
+        tz: "America/New_York",
+        openH: 8, openM: 0,
+        closeH: 11, closeM: 30,
+        tagIndex: 1
+      },
+      {
+        id: "london",
+        name: "London Session",
+        code: "LSE",
+        flag: "🇬🇧",
+        tz: "Europe/London",
+        openH: 8, openM: 0,
+        closeH: 16, closeM: 30,
+        tagIndex: 1
+      },
+      {
+        id: "asia",
+        name: "Asian Session",
+        code: "TSE / ASIA",
+        flag: "🇯🇵",
+        tz: "Asia/Tokyo",
+        openH: 9, openM: 0,
+        closeH: 15, closeM: 0,
+        tagIndex: 2
+      }
+    ];
+
+    // Load saved tag preferences if any
+    const savedTags = JSON.parse(localStorage.getItem("tc_session_tags_v1") || "{}");
+    SESSIONS.forEach(s => {
+      if (typeof savedTags[s.id] === "number") {
+        s.tagIndex = savedTags[s.id] % TAG_OPTIONS.length;
+      }
+    });
+
+    function format12h(date, withSeconds = false) {
+      return date.toLocaleTimeString("en-US", {
+        hour: "numeric",
+        minute: "2-digit",
+        second: withSeconds ? "2-digit" : undefined,
+        hour12: true
+      });
+    }
+
+    function getLocalTzShort() {
+      try {
+        const parts = Intl.DateTimeFormat("en-US", { timeZoneName: "short" }).formatToParts(new Date());
+        const tzPart = parts.find(p => p.type === "timeZoneName");
+        return tzPart ? tzPart.value : "LOCAL";
+      } catch {
+        return "LOCAL";
+      }
+    }
+
+    // Get UTC timestamp for a given year/month/day/hour/minute in a specific IANA timezone
+    function zonedTimeToUtc(year, month, day, hour, minute, timeZone) {
+      const approxUtc = Date.UTC(year, month - 1, day, hour, minute, 0);
+      const formatter = new Intl.DateTimeFormat("en-US", {
+        timeZone,
+        year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", second: "2-digit",
+        hour12: false
+      });
+      const parts = Object.fromEntries(
+        formatter.formatToParts(new Date(approxUtc)).map(p => [p.type, p.value])
+      );
+      const h = parts.hour === "24" ? 0 : Number(parts.hour);
+      const renderedUtc = Date.UTC(
+        Number(parts.year),
+        Number(parts.month) - 1,
+        Number(parts.day),
+        h,
+        Number(parts.minute),
+        Number(parts.second)
+      );
+      const diff = renderedUtc - approxUtc;
+      return approxUtc - diff;
+    }
+
+    function getDatePartsInTz(date, timeZone) {
+      const formatter = new Intl.DateTimeFormat("en-US", {
+        timeZone,
+        weekday: "short",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+      });
+      const parts = Object.fromEntries(
+        formatter.formatToParts(date).map(p => [p.type, p.value])
+      );
+      return {
+        weekday: parts.weekday,
+        year: Number(parts.year),
+        month: Number(parts.month),
+        day: Number(parts.day)
+      };
+    }
+
+    function isWeekendInTz(ts, timeZone) {
+      const { weekday } = getDatePartsInTz(new Date(ts), timeZone);
+      return weekday === "Sat" || weekday === "Sun";
+    }
+
+    function computeSessionState(session, nowMs) {
+      const nowDate = new Date(nowMs);
+      const { year, month, day } = getDatePartsInTz(nowDate, session.tz);
+
+      const todayOpen = zonedTimeToUtc(year, month, day, session.openH, session.openM, session.tz);
+      const todayClose = zonedTimeToUtc(year, month, day, session.closeH, session.closeM, session.tz);
+      const todayIsWeekend = isWeekendInTz(nowMs, session.tz);
+
+      if (!todayIsWeekend && nowMs >= todayOpen && nowMs < todayClose) {
+        const remainingMs = todayClose - nowMs;
+        const totalMs = todayClose - todayOpen;
+        const pct = Math.min(100, Math.max(0, ((nowMs - todayOpen) / totalMs) * 100));
+        return {
+          isOpen: true,
+          targetMs: todayClose,
+          diffMs: remainingMs,
+          progress: pct,
+          displayOpen: new Date(todayOpen),
+          displayClose: new Date(todayClose)
+        };
+      }
+
+      // Find next valid open (today if before open on a weekday, otherwise next weekday)
+      let nextOpen = todayOpen;
+      let nextClose = todayClose;
+
+      if (todayIsWeekend || nowMs >= todayClose) {
+        for (let addDays = 1; addDays <= 4; addDays++) {
+          const probeDate = new Date(nowMs + addDays * 86400000);
+          const p = getDatePartsInTz(probeDate, session.tz);
+          const candidateOpen = zonedTimeToUtc(p.year, p.month, p.day, session.openH, session.openM, session.tz);
+          if (!isWeekendInTz(candidateOpen, session.tz)) {
+            nextOpen = candidateOpen;
+            nextClose = zonedTimeToUtc(p.year, p.month, p.day, session.closeH, session.closeM, session.tz);
+            break;
+          }
+        }
+      }
+
+      return {
+        isOpen: false,
+        targetMs: nextOpen,
+        diffMs: Math.max(0, nextOpen - nowMs),
+        progress: 0,
+        displayOpen: new Date(nextOpen),
+        displayClose: new Date(nextClose)
+      };
+    }
+
+    function formatDuration(ms) {
+      const totalSec = Math.max(0, Math.floor(ms / 1000));
+      const hrs = Math.floor(totalSec / 3600);
+      const mins = Math.floor((totalSec % 3600) / 60);
+      const secs = totalSec % 60;
+      const pad = n => String(n).padStart(2, "0");
+      return `${pad(hrs)}:${pad(mins)}:${pad(secs)}`;
+    }
+
+    function cycleTag(sessionId) {
+      const s = SESSIONS.find(x => x.id === sessionId);
+      if (!s) return;
+      s.tagIndex = (s.tagIndex + 1) % TAG_OPTIONS.length;
+      savedTags[s.id] = s.tagIndex;
+      localStorage.setItem("tc_session_tags_v1", JSON.stringify(savedTags));
+      render();
+    }
+
+    function render() {
+      const now = new Date();
+      const nowMs = now.getTime();
+      const tzShort = getLocalTzShort();
+
+      document.getElementById("headerDate").textContent = now.toLocaleDateString("en-US", {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+        year: "numeric"
+      });
+      document.getElementById("headerTime").textContent = format12h(now, true);
+      document.getElementById("headerTz").textContent = tzShort;
+
+      const grid = document.getElementById("cardsGrid");
+      grid.innerHTML = SESSIONS.map(s => {
+        const state = computeSessionState(s, nowMs);
+        const tag = TAG_OPTIONS[s.tagIndex];
+        const openStr = format12h(state.displayOpen, false);
+        const closeStr = format12h(state.displayClose, false);
+        const nowStr = format12h(now, false);
+
+        return `
+          <article class="card ${state.isOpen ? "is-open" : ""}">
+            <div>
+              <div class="card-header">
+                <div>
+                  <div class="market-name">${s.name}</div>
+                  <div class="market-sub">
+                    <span class="flag">${s.flag}</span>
+                    <span>${s.code}</span>
+                  </div>
                 </div>
+                <button class="tag-btn ${tag.cls}" onclick="cycleTag('${s.id}')" title="Click to switch tag">
+                  ${tag.label}
+                </button>
+              </div>
 
-                <div class="divider-v"></div>
+              <div class="status-row">
+                <span class="status-badge">
+                  <span class="status-dot"></span>
+                  ${state.isOpen ? "OPEN" : "CLOSED"}
+                </span>
+                <span class="local-now">${nowStr}</span>
+              </div>
 
-                <div class="nav-actions">
-                    <button id="btnWeekendMode" class="btn-pill active" onclick="toggleWeekendRule()" title="Toggle Friday-Sunday Forex weekend closure">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <rect x="3" y="4" width="18" height="18" rx="2"/>
-                            <path d="M16 2v4M8 2v4M3 10h18"/>
-                        </svg>
-                        <span id="weekendLabel">Mon–Fri Market</span>
-                    </button>
+              <div class="countdown-box">
+                <div class="countdown-label">${state.isOpen ? "CLOSES IN" : "OPENS IN"}</div>
+                <div class="countdown-timer">${formatDuration(state.diffMs)}</div>
+              </div>
 
-                    <button id="btnSimToggle" class="btn-pill" onclick="toggleSimulator()">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/>
-                            <circle cx="9" cy="6" r="2" fill="#262626"/>
-                            <circle cx="15" cy="12" r="2" fill="#262626"/>
-                        </svg>
-                        <span>Override Hours</span>
-                    </button>
-
-                    <button class="btn-pill btn-copy" onclick="copyWidgetHtml()">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <rect x="9" y="9" width="13" height="13" rx="2"/>
-                            <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>
-                        </svg>
-                        <span id="copyText">Copy HTML</span>
-                    </button>
-                </div>
+              <div class="progress-track">
+                <div class="progress-fill" style="width: ${state.progress.toFixed(1)}%"></div>
+              </div>
             </div>
 
-            <div class="topbar-right">
-                <span id="headerDate" class="live-date">Thu, Dec 10, 2026</span>
-                <div class="live-clock-wrap">
-                    <span id="headerClock" class="live-clock tabular">11:37:00pm</span>
-                    <span id="headerTz" class="live-tz">GMT+3</span>
-                </div>
+            <div class="hours-footer">
+              <div>
+                <div class="hour-col-label">OPENS</div>
+                <div class="hour-col-val">${openStr}</div>
+                <div class="hour-col-sub">${tzShort}</div>
+              </div>
+              <div>
+                <div class="hour-col-label">CLOSES</div>
+                <div class="hour-col-val">${closeStr}</div>
+                <div class="hour-col-sub">${tzShort}</div>
+              </div>
             </div>
-        </header>
+          </article>
+        `;
+      }).join("");
+    }
 
-        <!-- Time Simulator Bar -->
-        <div id="simBar" class="sim-bar">
-            <div class="sim-left">
-                <span class="sim-badge">SIMULATED</span>
-                <span>Preview Sessions Across Your Local Day</span>
-            </div>
-            <div class="sim-controls">
-                <input type="range" id="simSlider" min="0" max="1439" value="960" oninput="onSimSlide(this.value)">
-                <div id="simPreview" class="sim-time-box tabular">04:00 PM</div>
-                <button class="btn-reset" onclick="resetLive()">Live</button>
-            </div>
-        </div>
-
-        <!-- 4 Session Cards -->
-        <main id="cardsGrid" class="cards-grid"></main>
-    </div>
-
-    <div id="toast" class="toast">
-        <span class="dot open"></span>
-        <span id="toastMsg">HTML copied to clipboard</span>
-    </div>
-
-    <script>
-        // =========================================================================
-        // 1. Official Global Trading Sessions (Timezone & DST-Aware)
-        // =========================================================================
-        // Each session is anchored to its actual financial center timezone so
-        // DST shifts and the user's local timezone (e.g., Riyadh UTC+3) are
-        // calculated automatically with 100% accuracy.
-        const SESSIONS = [
-            {
-                id: 'ny',
-                name: 'New York Session',
-                ticker: 'NYSE',
-                flag: '🇺🇸',
-                timeZone: 'America/New_York',
-                tzLabel: 'EST',
-                openHour: 8,    // 08:00 AM New York (16:00 Riyadh in winter / 15:00 in summer)
-                openMin: 0,
-                closeHour: 17,  // 05:00 PM New York (01:00 AM next day Riyadh in winter)
-                closeMin: 0,
-                tag: 'تصفية مراكز',
-                pillClass: 'pill-blue'
-            },
-            {
-                id: 'overlap',
-                name: 'LDN–NY Overlap',
-                ticker: 'PEAK',
-                flag: '🔥',
-                timeZone: 'America/New_York',
-                tzLabel: 'NY/LDN',
-                openHour: 8,    // 08:00 AM NY / 01:00 PM London (16:00 Riyadh)
-                openMin: 0,
-                closeHour: 12,  // 12:00 PM NY / 05:00 PM London (20:00 Riyadh)
-                closeMin: 0,
-                tag: 'ذروة سيولة',
-                pillClass: 'pill-amber'
-            },
-            {
-                id: 'london',
-                name: 'London Session',
-                ticker: 'LSE',
-                flag: '🇬🇧',
-                timeZone: 'Europe/London',
-                tzLabel: 'GMT',
-                openHour: 8,    // 08:00 AM London (11:00 AM Riyadh in winter)
-                openMin: 0,
-                closeHour: 17,  // 05:00 PM London (08:00 PM Riyadh in winter)
-                closeMin: 0,
-                tag: '',
-                pillClass: 'pill-empty'
-            },
-            {
-                id: 'asia',
-                name: 'Asian Session',
-                ticker: 'TSE',
-                flag: '🇯🇵',
-                timeZone: 'Asia/Tokyo',
-                tzLabel: 'JST',
-                openHour: 9,    // 09:00 AM Tokyo (03:00 AM Riyadh)
-                openMin: 0,
-                closeHour: 18,  // 06:00 PM Tokyo (12:00 PM Riyadh)
-                closeMin: 0,
-                tag: 'تجميع عرضي',
-                pillClass: 'pill-brown'
-            }
-        ];
-
-        const PILL_CYCLE = [
-            { tag: 'تصفية مراكز', pillClass: 'pill-blue' },
-            { tag: 'ذروة سيولة', pillClass: 'pill-amber' },
-            { tag: 'تجميع عرضي', pillClass: 'pill-brown' },
-            { tag: '', pillClass: 'pill-empty' }
-        ];
-
-        let respectWeekend = true;
-        let simMinutes = null;
-
-        // Load saved badge preferences
-        try {
-            const savedTags = JSON.parse(localStorage.getItem('notion_tc_tags_v1') || '{}');
-            SESSIONS.forEach(s => {
-                if (savedTags[s.id] !== undefined) {
-                    s.tag = savedTags[s.id].tag;
-                    s.pillClass = savedTags[s.id].pillClass;
-                }
-            });
-        } catch (e) {}
-
-        // =========================================================================
-        // 2. Accurate Timezone Inspection Helpers
-        // =========================================================================
-        function getNow() {
-            const d = new Date();
-            if (simMinutes !== null) {
-                const copy = new Date(d);
-                copy.setHours(Math.floor(simMinutes / 60), simMinutes % 60, d.getSeconds(), 0);
-                return copy;
-            }
-            return d;
-        }
-
-        // Extracts { weekday (0=Sun..6=Sat), hour, minute, second, tzAbbr } in any IANA timezone
-        function getPartsInZone(date, timeZone) {
-            const fmt = new Intl.DateTimeFormat('en-US', {
-                timeZone,
-                weekday: 'short',
-                hour: 'numeric',
-                minute: '2-digit',
-                second: '2-digit',
-                hour12: false,
-                timeZoneName: 'short'
-            });
-            const parts = fmt.formatToParts(date);
-            const map = {};
-            parts.forEach(p => { map[p.type] = p.value; });
-
-            const dayMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
-            let h = parseInt(map.hour, 10);
-            if (h === 24) h = 0;
-
-            return {
-                weekday: dayMap[map.weekday] ?? date.getDay(),
-                hour: h,
-                minute: parseInt(map.minute, 10),
-                second: parseInt(map.second, 10),
-                tzAbbr: map.timeZoneName || ''
-            };
-        }
-
-        function format12Hour(h24, min) {
-            const suffix = h24 >= 12 ? 'pm' : 'am';
-            const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
-            return `${h12}:${String(min).padStart(2, '0')}${suffix}`;
-        }
-
-        function formatClockInZone(date, timeZone) {
-            const p = getPartsInZone(date, timeZone);
-            return {
-                text: format12Hour(p.hour, p.minute),
-                abbr: p.tzAbbr
-            };
-        }
-
-        // Converts a session's local open/close hour (e.g., 08:00 America/New_York)
-        // to the user's device local clock (e.g., 4:00pm GMT+3)
-        function sessionWallTimeToUserLocal(refDate, timeZone, targetHour, targetMin) {
-            const currentInZone = getPartsInZone(refDate, timeZone);
-            const currentZoneMins = currentInZone.hour * 60 + currentInZone.minute;
-            const targetZoneMins = targetHour * 60 + targetMin;
-            const diffMs = (targetZoneMins - currentZoneMins) * 60 * 1000;
-            const convertedDate = new Date(refDate.getTime() + diffMs);
-            return format12Hour(convertedDate.getHours(), convertedDate.getMinutes());
-        }
-
-        function getUserTzLabel(date) {
-            const offsetMin = -date.getTimezoneOffset();
-            const sign = offsetMin >= 0 ? '+' : '-';
-            const h = Math.floor(Math.abs(offsetMin) / 60);
-            const m = Math.abs(offsetMin) % 60;
-            return m === 0 ? `GMT${sign}${h}` : `GMT${sign}${h}:${String(m).padStart(2, '0')}`;
-        }
-
-        function formatHMS(totalSeconds) {
-            const sec = Math.max(0, Math.floor(totalSeconds));
-            const h = Math.floor(sec / 3600);
-            const m = Math.floor((sec % 3600) / 60);
-            const s = sec % 60;
-            return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-        }
-
-        // =========================================================================
-        // 3. Session Evaluation (Open/Closed + Weekend Check + Countdown)
-        // =========================================================================
-        function isGlobalForexWeekend(now) {
-            if (!respectWeekend) return false;
-            // Global FX/Exchanges close Friday 17:00 NY time and reopen Sunday 17:00 NY time
-            const ny = getPartsInZone(now, 'America/New_York');
-            if (ny.weekday === 6) return true; // Saturday all day
-            if (ny.weekday === 5 && ny.hour >= 17) return true; // Friday >= 5:00 PM NY
-            if (ny.weekday === 0 && ny.hour < 17) return true;  // Sunday < 5:00 PM NY
-            return false;
-        }
-
-        function evaluateSession(session, now) {
-            const zp = getPartsInZone(now, session.timeZone);
-            const nowSec = zp.hour * 3600 + zp.minute * 60 + zp.second;
-            const openSec = session.openHour * 3600 + session.openMin * 60;
-            const closeSec = session.closeHour * 3600 + session.closeMin * 60;
-            const durationSec = closeSec > openSec ? (closeSec - openSec) : (86400 - openSec + closeSec);
-
-            const weekend = isGlobalForexWeekend(now);
-            let isOpen = false;
-            let remainingSec = 0;
-            let progressPct = 0;
-
-            if (!weekend) {
-                if (openSec < closeSec) {
-                    if (nowSec >= openSec && nowSec < closeSec) {
-                        isOpen = true;
-                        remainingSec = closeSec - nowSec;
-                        progressPct = ((nowSec - openSec) / durationSec) * 100;
-                    } else if (nowSec < openSec) {
-                        remainingSec = openSec - nowSec;
-                    } else {
-                        remainingSec = (86400 - nowSec) + openSec;
-                    }
-                } else {
-                    if (nowSec >= openSec || nowSec < closeSec) {
-                        isOpen = true;
-                        const elapsed = nowSec >= openSec ? (nowSec - openSec) : (86400 - openSec + nowSec);
-                        remainingSec = durationSec - elapsed;
-                        progressPct = (elapsed / durationSec) * 100;
-                    } else {
-                        remainingSec = openSec - nowSec;
-                    }
-                }
-            } else {
-                // Calculate seconds until Monday (or Sunday evening for Asia) next open
-                let daysUntilOpen = 0;
-                if (zp.weekday === 5) daysUntilOpen = 3;      // Fri -> Mon
-                else if (zp.weekday === 6) daysUntilOpen = 2; // Sat -> Mon
-                else if (zp.weekday === 0) daysUntilOpen = 1; // Sun -> Mon
-                remainingSec = (daysUntilOpen * 86400) - nowSec + openSec;
-            }
-
-            return {
-                isOpen,
-                countdown: formatHMS(remainingSec),
-                progressPct: isOpen ? Math.min(100, Math.max(3, progressPct)) : 0,
-                tzAbbr: zp.tzAbbr || session.tzLabel
-            };
-        }
-
-        // =========================================================================
-        // 4. Render Loop
-        // =========================================================================
-        function render() {
-            const now = getNow();
-            const userTz = getUserTzLabel(now);
-
-            // Header Date & Clock
-            document.getElementById('headerDate').textContent = now.toLocaleDateString('en-US', {
-                weekday: 'short',
-                month: 'short',
-                day: 'numeric',
-                year: 'numeric'
-            });
-
-            const h = now.getHours();
-            const m = String(now.getMinutes()).padStart(2, '0');
-            const s = String(now.getSeconds()).padStart(2, '0');
-            document.getElementById('headerClock').textContent = `${h % 12 === 0 ? 12 : h % 12}:${m}:${s}${h >= 12 ? 'pm' : 'am'}`;
-            document.getElementById('headerTz').textContent = simMinutes !== null ? `${userTz} SIM` : userTz;
-
-            // Render 4 Cards
-            const grid = document.getElementById('cardsGrid');
-            grid.innerHTML = SESSIONS.map((sess, idx) => {
-                const state = evaluateSession(sess, now);
-                const marketClock = formatClockInZone(now, sess.timeZone);
-
-                const opensMarketStr = format12Hour(sess.openHour, sess.openMin);
-                const closesMarketStr = format12Hour(sess.closeHour, sess.closeMin);
-
-                const opensUserStr = sessionWallTimeToUserLocal(now, sess.timeZone, sess.openHour, sess.openMin);
-                const closesUserStr = sessionWallTimeToUserLocal(now, sess.timeZone, sess.closeHour, sess.closeMin);
-
-                const pillMarkup = sess.tag
-                    ? `<button class="ar-pill ${sess.pillClass}" onclick="cyclePill(${idx})" title="Click to switch badge">${sess.tag}</button>`
-                    : `<button class="ar-pill pill-empty" onclick="cyclePill(${idx})" title="Click to add badge">+ TAG</button>`;
-
-                return `
-                <article class="session-card ${state.isOpen ? 'is-open' : 'is-closed'}">
-                    <div>
-                        <div class="card-header">
-                            <div>
-                                <div class="session-name">${sess.name}</div>
-                                <div class="ticker-row">
-                                    <span class="flag-emoji">${sess.flag}</span>
-                                    <span class="ticker-badge">${sess.ticker}</span>
-                                </div>
-                            </div>
-                            ${pillMarkup}
-                        </div>
-
-                        <div class="status-row">
-                            <div class="status-indicator ${state.isOpen ? 'open' : 'closed'}">
-                                <span class="dot ${state.isOpen ? 'open' : 'closed'}"></span>
-                                <span>${state.isOpen ? 'OPEN' : 'CLOSED'}</span>
-                            </div>
-                            <div class="market-local-time tabular">
-                                ${marketClock.text} <span class="tz-mini">${state.tzAbbr}</span>
-                            </div>
-                        </div>
-
-                        <div class="countdown-section">
-                            <div class="countdown-label">${state.isOpen ? 'CLOSES IN' : 'OPENS IN'}</div>
-                            <div class="countdown-value tabular ${state.isOpen ? 'open' : 'closed'}">${state.countdown}</div>
-                        </div>
-
-                        <div class="progress-track">
-                            <div class="progress-fill" style="width: ${state.progressPct}%"></div>
-                        </div>
-                    </div>
-
-                    <footer class="card-footer">
-                        <div class="footer-col">
-                            <div class="footer-heading">OPENS</div>
-                            <div class="footer-time-primary tabular">${opensMarketStr} <span class="tz-mini">${state.tzAbbr}</span></div>
-                            <div class="footer-time-local tabular">${opensUserStr} <span class="tz-mini">${userTz}</span></div>
-                        </div>
-                        <div class="footer-col">
-                            <div class="footer-heading">CLOSES</div>
-                            <div class="footer-time-primary tabular">${closesMarketStr} <span class="tz-mini">${state.tzAbbr}</span></div>
-                            <div class="footer-time-local tabular">${closesUserStr} <span class="tz-mini">${userTz}</span></div>
-                        </div>
-                    </footer>
-                </article>
-                `;
-            }).join('');
-        }
-
-        // =========================================================================
-        // 5. User Actions
-        // =========================================================================
-        function cyclePill(index) {
-            const curr = SESSIONS[index].tag;
-            const pos = PILL_CYCLE.findIndex(p => p.tag === curr);
-            const next = PILL_CYCLE[(pos + 1) % PILL_CYCLE.length];
-            SESSIONS[index].tag = next.tag;
-            SESSIONS[index].pillClass = next.pillClass;
-
-            try {
-                const map = {};
-                SESSIONS.forEach(s => { map[s.id] = { tag: s.tag, pillClass: s.pillClass }; });
-                localStorage.setItem('notion_tc_tags_v1', JSON.stringify(map));
-            } catch (e) {}
-
-            render();
-        }
-
-        function toggleWeekendRule() {
-            respectWeekend = !respectWeekend;
-            const btn = document.getElementById('btnWeekendMode');
-            const lbl = document.getElementById('weekendLabel');
-            if (respectWeekend) {
-                btn.classList.add('active');
-                lbl.textContent = 'Mon–Fri Market';
-            } else {
-                btn.classList.remove('active');
-                lbl.textContent = '24/7 Preview';
-            }
-            render();
-        }
-
-        function toggleSimulator() {
-            const bar = document.getElementById('simBar');
-            if (!bar.classList.contains('open')) {
-                bar.classList.add('open');
-                const d = new Date();
-                const mins = d.getHours() * 60 + d.getMinutes();
-                document.getElementById('simSlider').value = mins;
-                onSimSlide(mins);
-            } else {
-                resetLive();
-            }
-        }
-
-        function onSimSlide(val) {
-            simMinutes = parseInt(val, 10);
-            const h = Math.floor(simMinutes / 60);
-            const m = simMinutes % 60;
-            const suffix = h >= 12 ? 'PM' : 'AM';
-            const h12 = h % 12 === 0 ? 12 : h % 12;
-            document.getElementById('simPreview').textContent = `${String(h12).padStart(2, '0')}:${String(m).padStart(2, '0')} ${suffix}`;
-            render();
-        }
-
-        function resetLive() {
-            simMinutes = null;
-            document.getElementById('simBar').classList.remove('open');
-            render();
-        }
-
-        function copyWidgetHtml() {
-            const code = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
-            const ta = document.createElement('textarea');
-            ta.value = code;
-            ta.style.position = 'fixed';
-            ta.style.opacity = '0';
-            document.body.appendChild(ta);
-            ta.select();
-            try {
-                document.execCommand('copy');
-                document.getElementById('copyText').textContent = 'Copied!';
-                showToast('HTML copied — paste into GitHub index.html');
-                setTimeout(() => {
-                    document.getElementById('copyText').textContent = 'Copy HTML';
-                }, 2200);
-            } catch (e) {
-                showToast('Copy failed');
-            }
-            document.body.removeChild(ta);
-        }
-
-        let toastTimer;
-        function showToast(msg) {
-            const el = document.getElementById('toast');
-            document.getElementById('toastMsg').textContent = msg;
-            el.classList.add('show');
-            clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
-        }
-
-        render();
-        setInterval(render, 1000);
-    </script>
+    render();
+    setInterval(render, 1000);
+  </script>
 </body>
 </html>
