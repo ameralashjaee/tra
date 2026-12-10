@@ -258,11 +258,25 @@
       height: 7px;
       border-radius: 50%;
       background-color: var(--red-bright);
+      flex-shrink: 0;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% {
+        opacity: 1;
+        transform: scale(1);
+        box-shadow: 0 0 8px var(--green-bright), 0 0 14px var(--green-glow);
+      }
+      50% {
+        opacity: 0.25;
+        transform: scale(0.85);
+        box-shadow: 0 0 2px transparent;
+      }
     }
 
     .card.is-open .status-dot {
       background-color: var(--green-bright);
-      box-shadow: 0 0 8px var(--green-bright);
+      animation: pulseDot 1s infinite ease-in-out;
     }
 
     .local-now {
@@ -375,7 +389,6 @@
       { label: "تجميع عرضي", cls: "tag-range" }
     ];
 
-    // Sessions defined in their official exchange timezones (automatically converted to user's local 12h time)
     const SESSIONS = [
       {
         id: "nyse",
@@ -419,7 +432,6 @@
       }
     ];
 
-    // Load saved tag preferences if any
     const savedTags = JSON.parse(localStorage.getItem("tc_session_tags_v1") || "{}");
     SESSIONS.forEach(s => {
       if (typeof savedTags[s.id] === "number") {
@@ -446,7 +458,6 @@
       }
     }
 
-    // Get UTC timestamp for a given year/month/day/hour/minute in a specific IANA timezone
     function zonedTimeToUtc(year, month, day, hour, minute, timeZone) {
       const approxUtc = Date.UTC(year, month - 1, day, hour, minute, 0);
       const formatter = new Intl.DateTimeFormat("en-US", {
@@ -517,7 +528,6 @@
         };
       }
 
-      // Find next valid open (today if before open on a weekday, otherwise next weekday)
       let nextOpen = todayOpen;
       let nextClose = todayClose;
 
@@ -559,13 +569,64 @@
       s.tagIndex = (s.tagIndex + 1) % TAG_OPTIONS.length;
       savedTags[s.id] = s.tagIndex;
       localStorage.setItem("tc_session_tags_v1", JSON.stringify(savedTags));
-      render();
+      updateCards();
     }
 
-    function render() {
+    function buildCards() {
+      const grid = document.getElementById("cardsGrid");
+      grid.innerHTML = SESSIONS.map(s => `
+        <article class="card" id="card-${s.id}">
+          <div>
+            <div class="card-header">
+              <div>
+                <div class="market-name">${s.name}</div>
+                <div class="market-sub">
+                  <span class="flag">${s.flag}</span>
+                  <span>${s.code}</span>
+                </div>
+              </div>
+              <button class="tag-btn" id="tag-${s.id}" onclick="cycleTag('${s.id}')" title="Click to switch tag"></button>
+            </div>
+
+            <div class="status-row">
+              <span class="status-badge">
+                <span class="status-dot"></span>
+                <span id="status-text-${s.id}">CLOSED</span>
+              </span>
+              <span class="local-now" id="now-${s.id}">—</span>
+            </div>
+
+            <div class="countdown-box">
+              <div class="countdown-label" id="cd-label-${s.id}">OPENS IN</div>
+              <div class="countdown-timer" id="cd-timer-${s.id}">00:00:00</div>
+            </div>
+
+            <div class="progress-track">
+              <div class="progress-fill" id="progress-${s.id}"></div>
+            </div>
+          </div>
+
+          <div class="hours-footer">
+            <div>
+              <div class="hour-col-label">OPENS</div>
+              <div class="hour-col-val" id="open-val-${s.id}">—</div>
+              <div class="hour-col-sub" id="open-tz-${s.id}">LOCAL</div>
+            </div>
+            <div>
+              <div class="hour-col-label">CLOSES</div>
+              <div class="hour-col-val" id="close-val-${s.id}">—</div>
+              <div class="hour-col-sub" id="close-tz-${s.id}">LOCAL</div>
+            </div>
+          </div>
+        </article>
+      `).join("");
+    }
+
+    function updateCards() {
       const now = new Date();
       const nowMs = now.getTime();
       const tzShort = getLocalTzShort();
+      const nowStr = format12h(now, false);
 
       document.getElementById("headerDate").textContent = now.toLocaleDateString("en-US", {
         weekday: "short",
@@ -576,67 +637,33 @@
       document.getElementById("headerTime").textContent = format12h(now, true);
       document.getElementById("headerTz").textContent = tzShort;
 
-      const grid = document.getElementById("cardsGrid");
-      grid.innerHTML = SESSIONS.map(s => {
+      SESSIONS.forEach(s => {
         const state = computeSessionState(s, nowMs);
         const tag = TAG_OPTIONS[s.tagIndex];
-        const openStr = format12h(state.displayOpen, false);
-        const closeStr = format12h(state.displayClose, false);
-        const nowStr = format12h(now, false);
+        const card = document.getElementById(`card-${s.id}`);
 
-        return `
-          <article class="card ${state.isOpen ? "is-open" : ""}">
-            <div>
-              <div class="card-header">
-                <div>
-                  <div class="market-name">${s.name}</div>
-                  <div class="market-sub">
-                    <span class="flag">${s.flag}</span>
-                    <span>${s.code}</span>
-                  </div>
-                </div>
-                <button class="tag-btn ${tag.cls}" onclick="cycleTag('${s.id}')" title="Click to switch tag">
-                  ${tag.label}
-                </button>
-              </div>
+        card.classList.toggle("is-open", state.isOpen);
 
-              <div class="status-row">
-                <span class="status-badge">
-                  <span class="status-dot"></span>
-                  ${state.isOpen ? "OPEN" : "CLOSED"}
-                </span>
-                <span class="local-now">${nowStr}</span>
-              </div>
+        const tagBtn = document.getElementById(`tag-${s.id}`);
+        tagBtn.className = `tag-btn ${tag.cls}`;
+        tagBtn.textContent = tag.label;
 
-              <div class="countdown-box">
-                <div class="countdown-label">${state.isOpen ? "CLOSES IN" : "OPENS IN"}</div>
-                <div class="countdown-timer">${formatDuration(state.diffMs)}</div>
-              </div>
+        document.getElementById(`status-text-${s.id}`).textContent = state.isOpen ? "OPEN" : "CLOSED";
+        document.getElementById(`now-${s.id}`).textContent = nowStr;
+        document.getElementById(`cd-label-${s.id}`).textContent = state.isOpen ? "CLOSES IN" : "OPENS IN";
+        document.getElementById(`cd-timer-${s.id}`).textContent = formatDuration(state.diffMs);
+        document.getElementById(`progress-${s.id}`).style.width = `${state.progress.toFixed(1)}%`;
 
-              <div class="progress-track">
-                <div class="progress-fill" style="width: ${state.progress.toFixed(1)}%"></div>
-              </div>
-            </div>
-
-            <div class="hours-footer">
-              <div>
-                <div class="hour-col-label">OPENS</div>
-                <div class="hour-col-val">${openStr}</div>
-                <div class="hour-col-sub">${tzShort}</div>
-              </div>
-              <div>
-                <div class="hour-col-label">CLOSES</div>
-                <div class="hour-col-val">${closeStr}</div>
-                <div class="hour-col-sub">${tzShort}</div>
-              </div>
-            </div>
-          </article>
-        `;
-      }).join("");
+        document.getElementById(`open-val-${s.id}`).textContent = format12h(state.displayOpen, false);
+        document.getElementById(`open-tz-${s.id}`).textContent = tzShort;
+        document.getElementById(`close-val-${s.id}`).textContent = format12h(state.displayClose, false);
+        document.getElementById(`close-tz-${s.id}`).textContent = tzShort;
+      });
     }
 
-    render();
-    setInterval(render, 1000);
+    buildCards();
+    updateCards();
+    setInterval(updateCards, 1000);
   </script>
 </body>
 </html>
