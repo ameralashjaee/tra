@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TradingClocks — Live Session Dashboard</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter, JetBrains Mono & IBM Plex Sans Arabic (strictly for the 3 session badges) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@500;600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Inter"', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                        arabic: ['"IBM Plex Sans Arabic"', 'sans-serif']
+                    },
+                    colors: {
+                        obsidian: {
+                            bg: '#0b0e11',
+                            bar: '#0f1318',
+                            card: '#12161c',
+                            cardHover: '#161b22',
+                            border: '#1e242d',
+                            muted: '#6b7280',
+                            subtext: '#9ca3af'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #0b0e11;
+            color: #f3f4f6;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            -webkit-font-smoothing: antialiased;
+            overflow-x: hidden;
+        }
+
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Top edge colored accent bar matching TradingClocks */
+        .card-open {
+            border-top: 3px solid #22c55e;
+            box-shadow: 0 -10px 30px -15px rgba(34, 197, 94, 0.35), 0 10px 25px -10px rgba(0, 0, 0, 0.6);
+        }
+
+        .card-closed {
+            border-top: 3px solid #ef4444;
+            box-shadow: 0 -10px 30px -18px rgba(239, 68, 68, 0.25), 0 10px 25px -10px rgba(0, 0, 0, 0.6);
+        }
+
+        /* Subtle live pulse */
+        @keyframes livePulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.45; transform: scale(0.92); }
+        }
+        .pulse-dot {
+            animation: livePulse 2s infinite ease-in-out;
+        }
+
+        /* Custom sleek range slider */
+        input[type="range"] {
+            -webkit-appearance: none;
+            background: #1e242d;
+            height: 5px;
+            border-radius: 999px;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #22c55e;
+            cursor: pointer;
+            box-shadow: 0 0 8px rgba(34, 197, 94, 0.6);
+        }
+
+        /* Hide scrollbars cleanly */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0b0e11;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1e242d;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-center items-center p-3 sm:p-6 selection:bg-emerald-500/20 selection:text-emerald-300">
+
+    <!-- Main Container -->
+    <div class="w-full max-w-[1380px] mx-auto">
+
+        <!-- Top Navigation Bar (TradingClocks Style) -->
+        <header class="bg-[#0f1318] border border-[#1e242d] rounded-xl px-4 sm:px-6 py-3.5 mb-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-lg">
+            
+            <!-- Left: Brand Logo + Navigation Pills -->
+            <div class="flex flex-wrap items-center gap-3 sm:gap-5">
+                <!-- Brand -->
+                <div class="flex items-center gap-2.5 select-none">
+                    <div class="w-8 h-8 rounded-full border border-white/20 flex items-center justify-center bg-white/[0.03]">
+                        <svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="9"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2"/>
+                        </svg>
+                    </div>
+                    <span class="text-lg sm:text-xl font-bold tracking-tight text-white">TradingClocks</span>
+                </div>
+
+                <!-- Divider -->
+                <div class="hidden sm:block h-5 w-[1px] bg-[#1e242d]"></div>
+
+                <!-- Action Pills -->
+                <nav class="flex flex-wrap items-center gap-2">
+                    <button id="btnMarketHours" onclick="toggleEditPanel()"
+                        class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[#161b22] hover:bg-[#1e242d] text-gray-200 border border-[#262d38] transition-colors cursor-pointer">
+                        <svg class="w-3.5 h-3.5 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="9"/>
+                            <path stroke-linecap="round" d="M12 7v5l2.5 1.5"/>
+                        </svg>
+                        <span>Market Hours</span>
+                    </button>
+
+                    <button id="btnOverride" onclick="toggleOverrideBar()"
+                        class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[#161b22] hover:bg-[#1e242d] text-gray-200 border border-[#262d38] transition-colors cursor-pointer">
+                        <svg class="w-3.5 h-3.5 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/>
+                            <circle cx="9" cy="6" r="2" fill="#0f1318"/>
+                            <circle cx="15" cy="12" r="2" fill="#0f1318"/>
+                            <circle cx="11" cy="18" r="2" fill="#0f1318"/>
+                        </svg>
+                        <span>Override Market Hours</span>
+                    </button>
+
+                    <button id="btnCopyHtml" onclick="copyFullHtml()"
+                        class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/25 transition-colors cursor-pointer">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="9" y="9" width="13" height="13" rx="2"/>
+                            <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>
+                        </svg>
+                        <span id="copyBtnText">Copy HTML</span>
+                    </button>
+                </nav>
+            </div>
+
+            <!-- Right: Live Date & Digital Clock -->
+            <div class="flex items-center justify-between lg:justify-end gap-3 border-t lg:border-t-0 border-[#1e242d] pt-2.5 lg:pt-0">
+                <span id="liveDateText" class="text-xs text-gray-400 font-medium">Mon, Dec 10, 2026</span>
+                <div class="flex items-baseline gap-1.5">
+                    <span id="liveMainClock" class="text-lg sm:text-xl font-bold font-mono text-white tabular-nums tracking-tight">11:05:00pm</span>
+                    <span id="liveTzBadge" class="text-[11px] font-mono text-gray-400 uppercase">GMT+3</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Collapsible Override Time Bar -->
+        <div id="overrideBar" class="hidden mb-5 bg-[#12161c] border border-emerald-500/30 rounded-xl px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-2.5">
+                <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                <span class="text-xs font-medium text-gray-200">Time Simulator Mode</span>
+                <span id="overrideBadge" class="text-[11px] font-mono px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/25">SIMULATED</span>
+            </div>
+            <div class="flex items-center gap-3 w-full sm:w-auto">
+                <input type="range" id="timeSlider" min="0" max="1439" value="960" oninput="onSliderChange(this.value)" class="w-full sm:w-56">
+                <span id="simClockPreview" class="font-mono text-xs font-semibold text-white bg-[#0b0e11] border border-[#1e242d] px-2.5 py-1 rounded min-w-[78px] text-center tabular-nums">04:00 PM</span>
+                <button onclick="resetToLive()" class="text-xs text-emerald-400 hover:text-emerald-300 font-medium whitespace-nowrap cursor-pointer">
+                    Reset Live
+                </button>
+            </div>
+        </div>
+
+        <!-- Collapsible Market Hours Editor -->
+        <div id="editHoursPanel" class="hidden mb-5 bg-[#12161c] border border-[#1e242d] rounded-xl p-4">
+            <div class="flex items-center justify-between mb-3 pb-2 border-b border-[#1e242d]">
+                <span class="text-xs font-semibold uppercase tracking-wider text-gray-300">Customize Session Hours (Your Local 24H Time)</span>
+                <div class="flex items-center gap-3">
+                    <button onclick="resetDefaultHours()" class="text-xs text-gray-400 hover:text-white cursor-pointer">Restore Defaults</button>
+                    <button onclick="toggleEditPanel()" class="text-xs text-emerald-400 hover:text-emerald-300 font-medium cursor-pointer">Done</button>
+                </div>
+            </div>
+            <div id="hoursEditorGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <!-- Populated dynamically -->
+            </div>
+        </div>
+
+        <!-- 4-Column Session Cards Grid -->
+        <main id="cardsGrid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <!-- Session cards injected here -->
+        </main>
+
+    </div>
+
+    <!-- Subtle Toast Notification -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-16 opacity-0 transition-all duration-300 bg-[#161b22] border border-emerald-500/30 text-gray-100 text-xs font-medium px-4 py-2.5 rounded-lg shadow-2xl flex items-center gap-2 pointer-events-none">
+        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        <span id="toastText">HTML copied to clipboard</span>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. Session Definitions (Matching TradingClocks + Requested Arabic Pills)
+        // =========================================================================
+        const DEFAULT_SESSIONS = [
+            {
+                id: 'ny',
+                name: 'New York Session',
+                ticker: 'NYSE',
+                flag: '🇺🇸',
+                timeZone: 'America/New_York',
+                tzShort: 'EST',
+                openHour: 15,   // 3:00 PM local default
+                openMinute: 0,
+                closeHour: 23,  // 11:00 PM local default
+                closeMinute: 0,
+                tag: 'تصفية مراكز',
+                tagStyle: 'bg-sky-500/15 text-sky-300 border-sky-500/30'
+            },
+            {
+                id: 'overlap',
+                name: 'LDN–NY Overlap',
+                ticker: 'PEAK',
+                flag: '🔥',
+                timeZone: 'America/New_York',
+                tzShort: 'LDN/NY',
+                openHour: 15,   // 3:00 PM local default
+                openMinute: 0,
+                closeHour: 19,  // 7:00 PM local default
+                closeMinute: 0,
+                tag: 'ذروة سيولة',
+                tagStyle: 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+            },
+            {
+                id: 'london',
+                name: 'London Session',
+                ticker: 'LSE',
+                flag: '🇬🇧',
+                timeZone: 'Europe/London',
+                tzShort: 'GMT',
+                openHour: 10,   // 10:00 AM local default
+                openMinute: 0,
+                closeHour: 19,  // 7:00 PM local default
+                closeMinute: 0,
+                tag: '',        // Clean card without extra Arabic prose
+                tagStyle: ''
+            },
+            {
+                id: 'asia',
+                name: 'Asian Session',
+                ticker: 'TSE',
+                flag: '🇯🇵',
+                timeZone: 'Asia/Tokyo',
+                tzShort: 'JST',
+                openHour: 3,    // 3:00 AM local default
+                openMinute: 0,
+                closeHour: 11,  // 11:00 AM local default
+                closeMinute: 0,
+                tag: 'تجميع عرضي',
+                tagStyle: 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+            }
+        ];
+
+        const TAG_OPTIONS = [
+            { label: 'تصفية مراكز', style: 'bg-sky-500/15 text-sky-300 border-sky-500/30' },
+            { label: 'ذروة سيولة', style: 'bg-amber-500/15 text-amber-300 border-amber-500/30' },
+            { label: 'تجميع عرضي', style: 'bg-rose-500/15 text-rose-300 border-rose-500/30' },
+            { label: '', style: '' }
+        ];
+
+        let sessions = [];
+        let simulatedMinutes = null; // null = live real-time clock
+
+        // =========================================================================
+        // 2. Initialization & Persistence
+        // =========================================================================
+        function init() {
+            try {
+                const saved = localStorage.getItem('tradingclocks_sessions_v2');
+                sessions = saved ? JSON.parse(saved) : JSON.parse(JSON.stringify(DEFAULT_SESSIONS));
+            } catch (e) {
+                sessions = JSON.parse(JSON.stringify(DEFAULT_SESSIONS));
+            }
+
+            renderHoursEditor();
+            tick();
+            setInterval(tick, 1000);
+        }
+
+        function saveSessions() {
+            try {
+                localStorage.setItem('tradingclocks_sessions_v2', JSON.stringify(sessions));
+            } catch (e) {}
+        }
+
+        // =========================================================================
+        // 3. Time & Timezone Formatting Utilities
+        // =========================================================================
+        function getActiveDate() {
+            const now = new Date();
+            if (simulatedMinutes !== null) {
+                const sim = new Date(now);
+                const h = Math.floor(simulatedMinutes / 60);
+                const m = simulatedMinutes % 60;
+                sim.setHours(h, m, now.getSeconds(), 0);
+                return sim;
+            }
+            return now;
+        }
+
+        function getLocalTzOffsetLabel(date) {
+            const offsetMin = -date.getTimezoneOffset();
+            const sign = offsetMin >= 0 ? '+' : '-';
+            const absH = Math.floor(Math.abs(offsetMin) / 60);
+            const absM = Math.abs(offsetMin) % 60;
+            return absM === 0 ? `GMT${sign}${absH}` : `GMT${sign}${absH}:${String(absM).padStart(2, '0')}`;
+        }
+
+        function format12h(hour24, minute = 0) {
+            const period = hour24 >= 12 ? 'pm' : 'am';
+            const h12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
+            const mm = String(minute).padStart(2, '0');
+            return `${h12}:${mm}${period}`;
+        }
+
+        function formatMarketClock(date, timeZone) {
+            try {
+                const parts = new Intl.DateTimeFormat('en-US', {
+                    timeZone,
+                    hour: 'numeric',
+                    minute: '2-digit',
+                    hour12: true
+                }).formatToParts(date);
+
+                const hour = parts.find(p => p.type === 'hour')?.value || '12';
+                const minute = parts.find(p => p.type === 'minute')?.value || '00';
+                const dayPeriod = (parts.find(p => p.type === 'dayPeriod')?.value || 'am').toLowerCase();
+                return `${hour}:${minute}${dayPeriod}`;
+            } catch (e) {
+                return format12h(date.getHours(), date.getMinutes());
+            }
+        }
+
+        function convertLocalToMarketTime(baseDate, localHour, localMin, timeZone) {
+            const target = new Date(baseDate);
+            target.setHours(localHour, localMin, 0, 0);
+            return formatMarketClock(target, timeZone);
+        }
+
+        function formatCountdown(totalSeconds) {
+            const safe = Math.max(0, Math.floor(totalSeconds));
+            const hrs = Math.floor(safe / 3600);
+            const mins = Math.floor((safe % 3600) / 60);
+            const secs = safe % 60;
+            return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        }
+
+        // =========================================================================
+        // 4. Session Status & Progress Engine
+        // =========================================================================
+        function evaluateSession(session, now) {
+            const currentSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+            const openSec = session.openHour * 3600 + (session.openMinute || 0) * 60;
+            const closeSec = session.closeHour * 3600 + (session.closeMinute || 0) * 60;
+
+            let isOpen = false;
+            let remainingSec = 0;
+            let totalDurationSec = 0;
+            let elapsedSec = 0;
+
+            if (openSec < closeSec) {
+                totalDurationSec = closeSec - openSec;
+                if (currentSec >= openSec && currentSec < closeSec) {
+                    isOpen = true;
+                    elapsedSec = currentSec - openSec;
+                    remainingSec = closeSec - currentSec;
+                } else if (currentSec < openSec) {
+                    remainingSec = openSec - currentSec;
+                } else {
+                    remainingSec = (86400 - currentSec) + openSec;
+                }
+            } else {
+                // Crosses midnight
+                totalDurationSec = (86400 - openSec) + closeSec;
+                if (currentSec >= openSec || currentSec < closeSec) {
+                    isOpen = true;
+                    elapsedSec = currentSec >= openSec ? (currentSec - openSec) : (86400 - openSec + currentSec);
+                    remainingSec = currentSec >= openSec ? (86400 - currentSec + closeSec) : (closeSec - currentSec);
+                } else {
+                    remainingSec = openSec - currentSec;
+                }
+            }
+
+            const progressPct = isOpen && totalDurationSec > 0
+                ? Math.min(100, Math.max(2, (elapsedSec / totalDurationSec) * 100))
+                : 0;
+
+            return {
+                isOpen,
+                countdown: formatCountdown(remainingSec),
+                progressPct
+            };
+        }
+
+        // =========================================================================
+        // 5. Render Loop (Top Bar + 4 Cards)
+        // =========================================================================
+        function tick() {
+            const now = getActiveDate();
+            const localTz = getLocalTzOffsetLabel(now);
+
+            // Update Header Date
+            const dateStr = now.toLocaleDateString('en-US', {
+                weekday: 'short',
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric'
+            });
+            document.getElementById('liveDateText').textContent = dateStr;
+
+            // Update Header Digital Clock
+            const h24 = now.getHours();
+            const period = h24 >= 12 ? 'pm' : 'am';
+            const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+            const mm = String(now.getMinutes()).padStart(2, '0');
+            const ss = String(now.getSeconds()).padStart(2, '0');
+            document.getElementById('liveMainClock').textContent = `${h12}:${mm}:${ss}${period}`;
+            document.getElementById('liveTzBadge').textContent = simulatedMinutes !== null ? `${localTz} (SIM)` : localTz;
+
+            // Render Cards
+            const grid = document.getElementById('cardsGrid');
+            grid.innerHTML = sessions.map((s, idx) => {
+                const state = evaluateSession(s, now);
+                const marketNowStr = formatMarketClock(now, s.timeZone);
+                
+                // Opens / Closes in both Market TZ and User's Local TZ
+                const opensMarket = convertLocalToMarketTime(now, s.openHour, s.openMinute || 0, s.timeZone);
+                const closesMarket = convertLocalToMarketTime(now, s.closeHour, s.closeMinute || 0, s.timeZone);
+                const opensLocal = format12h(s.openHour, s.openMinute || 0);
+                const closesLocal = format12h(s.closeHour, s.closeMinute || 0);
+
+                const cardStateClass = state.isOpen ? 'card-open' : 'card-closed';
+                const statusTextClass = state.isOpen ? 'text-emerald-400' : 'text-rose-500';
+                const statusDotClass = state.isOpen ? 'bg-emerald-400 pulse-dot' : 'bg-rose-500';
+                const countdownColorClass = state.isOpen ? 'text-emerald-400' : 'text-gray-100';
+
+                const tagHtml = s.tag
+                    ? `<button onclick="cycleSessionTag(${idx})" title="Click to switch badge"
+                        class="font-arabic text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${s.tagStyle} transition-transform active:scale-95 cursor-pointer whitespace-nowrap">
+                        ${s.tag}
+                       </button>`
+                    : `<button onclick="cycleSessionTag(${idx})" title="Click to add badge"
+                        class="text-[10px] font-mono px-2 py-0.5 rounded-full border border-white/5 text-gray-500 hover:text-gray-300 hover:border-white/15 transition-colors cursor-pointer">
+                        + TAG
+                       </button>`;
+
+                return `
+                <article class="bg-[#12161c] hover:bg-[#151a21] border border-[#1e242d] ${cardStateClass} rounded-xl p-5 flex flex-col justify-between transition-all duration-200">
+                    
+                    <!-- Top Header: Market Name + Ticker + Arabic Pill Badge -->
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div>
+                                <h2 class="text-[15px] font-semibold text-white tracking-tight leading-snug">${s.name}</h2>
+                                <div class="flex items-center gap-1.5 mt-1">
+                                    <span class="text-sm leading-none">${s.flag}</span>
+                                    <span class="text-[10px] font-mono font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#1a2029] text-gray-400 border border-[#252d3a]">
+                                        ${s.ticker}
+                                    </span>
+                                </div>
+                            </div>
+                            ${tagHtml}
+                        </div>
+
+                        <!-- Status Row: OPEN/CLOSED + Market Local Clock -->
+                        <div class="flex items-center justify-between text-xs mb-4 pb-3 border-b border-[#1b2028]">
+                            <div class="flex items-center gap-2 font-semibold tracking-wider uppercase ${statusTextClass}">
+                                <span class="w-2 h-2 rounded-full ${statusDotClass}"></span>
+                                <span>${state.isOpen ? 'OPEN' : 'CLOSED'}</span>
+                            </div>
+                            <div class="font-mono text-gray-200 tabular-nums">
+                                ${marketNowStr} <span class="text-[10px] text-gray-500">${s.tzShort}</span>
+                            </div>
+                        </div>
+
+                        <!-- Center Hero Countdown -->
+                        <div class="my-4">
+                            <div class="text-[10px] font-semibold uppercase tracking-[0.14em] text-gray-500 mb-1">
+                                ${state.isOpen ? 'CLOSES IN' : 'OPENS IN'}
+                            </div>
+                            <div class="text-3xl sm:text-[34px] font-mono font-bold tracking-tight tabular-nums leading-none ${countdownColorClass}">
+                                ${state.countdown}
+                            </div>
+                        </div>
+
+                        <!-- Progress Bar -->
+                        <div class="w-full h-1.5 bg-[#1c222b] rounded-full overflow-hidden my-5">
+                            <div class="h-full rounded-full transition-all duration-700 ${state.isOpen ? 'bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.6)]' : 'bg-transparent'}"
+                                 style="width: ${state.progressPct}%"></div>
+                        </div>
+                    </div>
+
+                    <!-- Bottom Footer: OPENS & CLOSES Times -->
+                    <div class="pt-3 border-t border-[#1b2028] grid grid-cols-2 gap-3 text-center">
+                        <div>
+                            <div class="text-[10px] font-semibold uppercase tracking-wider text-gray-500 mb-1">OPENS</div>
+                            <div class="text-xs font-mono text-gray-200 tabular-nums">
+                                ${opensMarket} <span class="text-[10px] text-gray-500">${s.tzShort}</span>
+                            </div>
+                            <div class="text-[11px] font-mono text-gray-400 tabular-nums mt-0.5">
+                                ${opensLocal} <span class="text-[9px] text-gray-500">${localTz}</span>
+                            </div>
+                        </div>
+
+                        <div class="border-l border-[#1b2028]">
+                            <div class="text-[10px] font-semibold uppercase tracking-wider text-gray-500 mb-1">CLOSES</div>
+                            <div class="text-xs font-mono text-gray-200 tabular-nums">
+                                ${closesMarket} <span class="text-[10px] text-gray-500">${s.tzShort}</span>
+                            </div>
+                            <div class="text-[11px] font-mono text-gray-400 tabular-nums mt-0.5">
+                                ${closesLocal} <span class="text-[9px] text-gray-500">${localTz}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                </article>
+                `;
+            }).join('');
+        }
+
+        // =========================================================================
+        // 6. Interactive Controls
+        // =========================================================================
+        function cycleSessionTag(index) {
+            const current = sessions[index].tag;
+            const currentPos = TAG_OPTIONS.findIndex(t => t.label === current);
+            const next = TAG_OPTIONS[(currentPos + 1) % TAG_OPTIONS.length];
+            sessions[index].tag = next.label;
+            sessions[index].tagStyle = next.style;
+            saveSessions();
+            tick();
+        }
+
+        function toggleOverrideBar() {
+            const bar = document.getElementById('overrideBar');
+            const isHidden = bar.classList.contains('hidden');
+            if (isHidden) {
+                bar.classList.remove('hidden');
+                const now = new Date();
+                const mins = now.getHours() * 60 + now.getMinutes();
+                document.getElementById('timeSlider').value = mins;
+                onSliderChange(mins);
+            } else {
+                resetToLive();
+            }
+        }
+
+        function onSliderChange(val) {
+            simulatedMinutes = parseInt(val, 10);
+            const h = Math.floor(simulatedMinutes / 60);
+            const m = simulatedMinutes % 60;
+            const period = h >= 12 ? 'PM' : 'AM';
+            const h12 = h % 12 === 0 ? 12 : h % 12;
+            document.getElementById('simClockPreview').textContent = `${String(h12).padStart(2, '0')}:${String(m).padStart(2, '0')} ${period}`;
+            tick();
+        }
+
+        function resetToLive() {
+            simulatedMinutes = null;
+            document.getElementById('overrideBar').classList.add('hidden');
+            tick();
+        }
+
+        function toggleEditPanel() {
+            const panel = document.getElementById('editHoursPanel');
+            panel.classList.toggle('hidden');
+            if (!panel.classList.contains('hidden')) {
+                renderHoursEditor();
+            }
+        }
+
+        function renderHoursEditor() {
+            const container = document.getElementById('hoursEditorGrid');
+            container.innerHTML = sessions.map((s, idx) => `
+                <div class="bg-[#0b0e11] border border-[#1e242d] rounded-lg p-3 flex flex-col gap-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-white">${s.flag} ${s.name}</span>
+                        <span class="text-[10px] font-mono text-gray-500">${s.ticker}</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                        <div>
+                            <label class="block text-[10px] text-gray-500 mb-0.5">Open (0-23)</label>
+                            <input type="number" min="0" max="23" value="${s.openHour}"
+                                onchange="updateHour(${idx}, 'openHour', this.value)"
+                                class="w-full bg-[#12161c] border border-[#1e242d] rounded px-2 py-1 font-mono text-white focus:border-emerald-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-gray-500 mb-0.5">Close (0-23)</label>
+                            <input type="number" min="0" max="23" value="${s.closeHour}"
+                                onchange="updateHour(${idx}, 'closeHour', this.value)"
+                                class="w-full bg-[#12161c] border border-[#1e242d] rounded px-2 py-1 font-mono text-white focus:border-emerald-500 outline-none">
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function updateHour(index, field, val) {
+            const parsed = Math.min(23, Math.max(0, parseInt(val, 10) || 0));
+            sessions[index][field] = parsed;
+            saveSessions();
+            tick();
+        }
+
+        function resetDefaultHours() {
+            sessions = JSON.parse(JSON.stringify(DEFAULT_SESSIONS));
+            saveSessions();
+            renderHoursEditor();
+            tick();
+            showToast('Default market hours restored');
+        }
+
+        function copyFullHtml() {
+            const source = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+            const textarea = document.createElement('textarea');
+            textarea.value = source;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                document.getElementById('copyBtnText').textContent = 'Copied!';
+                showToast('HTML code copied! Ready to embed in Notion');
+                setTimeout(() => {
+                    document.getElementById('copyBtnText').textContent = 'Copy HTML';
+                }, 2200);
+            } catch (e) {
+                showToast('Copy failed — copy from editor');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        let toastTimer;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastText').textContent = msg;
+            toast.classList.remove('translate-y-16', 'opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('translate-y-16', 'opacity-0');
+            }, 2600);
+        }
+
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
