@@ -389,6 +389,13 @@
       { label: "تجميع عرضي", cls: "tag-range" }
     ];
 
+    /*
+     * Session windows configured in each market's local time:
+     * - NYSE / NASDAQ: 09:30 - 16:00 America/New_York
+     * - London - NY Overlap: 08:00 - 11:30 America/New_York (13:00 - 16:30 London standard)
+     * - London Session (LSE): 08:00 - 16:30 Europe/London
+     * - Asian Session (TSE): 09:00 - 15:00 Asia/Tokyo (or FX/Gold Asian window 08:00 - 17:00 JST)
+     */
     const SESSIONS = [
       {
         id: "nyse",
@@ -458,28 +465,37 @@
       }
     }
 
+    // Exact conversion from wall-clock time in `timeZone` to UTC epoch ms using Intl offset parts
     function zonedTimeToUtc(year, month, day, hour, minute, timeZone) {
-      const approxUtc = Date.UTC(year, month - 1, day, hour, minute, 0);
-      const formatter = new Intl.DateTimeFormat("en-US", {
-        timeZone,
-        year: "numeric", month: "2-digit", day: "2-digit",
-        hour: "2-digit", minute: "2-digit", second: "2-digit",
-        hour12: false
-      });
-      const parts = Object.fromEntries(
-        formatter.formatToParts(new Date(approxUtc)).map(p => [p.type, p.value])
-      );
-      const h = parts.hour === "24" ? 0 : Number(parts.hour);
-      const renderedUtc = Date.UTC(
-        Number(parts.year),
-        Number(parts.month) - 1,
-        Number(parts.day),
-        h,
-        Number(parts.minute),
-        Number(parts.second)
-      );
-      const diff = renderedUtc - approxUtc;
-      return approxUtc - diff;
+      let utcGuess = Date.UTC(year, month - 1, day, hour, minute, 0, 0);
+      for (let i = 0; i < 2; i++) {
+        const fmt = new Intl.DateTimeFormat("en-CA", {
+          timeZone,
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hourCycle: "h23"
+        });
+        const parts = Object.fromEntries(
+          fmt.formatToParts(new Date(utcGuess)).map(p => [p.type, p.value])
+        );
+        const h = parts.hour === "24" ? 0 : Number(parts.hour);
+        const wallAsUtc = Date.UTC(
+          Number(parts.year),
+          Number(parts.month) - 1,
+          Number(parts.day),
+          h,
+          Number(parts.minute),
+          Number(parts.second),
+          0
+        );
+        const desiredAsUtc = Date.UTC(year, month - 1, day, hour, minute, 0, 0);
+        utcGuess += (desiredAsUtc - wallAsUtc);
+      }
+      return utcGuess;
     }
 
     function getDatePartsInTz(date, timeZone) {
